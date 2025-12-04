@@ -1,0 +1,140 @@
+# web-service-count-axum systemd service
+#
+# Reload and enable:
+#
+# ```sh
+# sudo systemctl daemon-reload
+# sudo systemctl enable web-service-count-axum
+# sudo systemctl start web-service-count-axum
+# ```
+#
+# Check status:
+#
+# ```sh
+# sudo systemctl status web-service-count-axum
+# sudo journalctl -u web-service-count-axum -f
+# ```
+#
+# ## Troubleshooting
+#
+# Check what's actually failing:
+#
+# ```sh
+# sudo journalctl -u web-service-count-axum.service -n 50 --no-pager
+# ```
+#
+# Try running manually as the web user:
+#
+# ```sh
+# sudo -u web /opt/web-service-count-axum/target/release/web-service-count-axum
+# ```
+#
+# Check if binary exists and is executable:
+#
+# ```sh
+# ls -la /opt/web-service-count-axum/target/release/web-service-count-axum
+# ```
+#
+# Check if user exists:
+#
+# ```sh
+# id web
+# ```
+#
+# Check if port is already in use:
+#
+# ```sh
+# sudo ss -tlnp | grep 10000
+# ```
+#
+# ## Common issues and fixes
+#
+# User doesn't exist - dreate it:
+#
+# ```sh
+# sudo useradd -r -s /bin/false -d /opt/web-service-count-axum web
+# ```
+#
+# Binary not executable:
+#
+# ```sh
+# sudo chmod +x /opt/web-service-count-axum/target/release/web-service-count-axum
+# ```
+#
+# Permission issues:
+#
+# ```sh
+# sudo chown -R web:web /opt/web-service-count-axum
+# ```
+#
+# Security restrictions too tight - temporarily disable to test.
+
+[Unit]
+Description=Web service count axum
+Documentation=https://github.com/joelparkerhenderson/web-service-count-axum
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+Restart=on-failure
+RestartSec=5
+User=web
+Group=web
+
+# Environment
+Environment="PORT=10001"
+Environment="RUST_LOG=info"
+WorkingDirectory=/opt/web-service-count-axum
+
+# Execution
+ExecStart=/opt/web-service-count-axum/target/release/web-service-count-axum
+ExecReload=/bin/kill -HUP $MAINPID
+TimeoutStartSec=30
+TimeoutStopSec=30
+
+# Basic security (without namespaces restrictions)
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+
+# Additional security (with namespaces restrictions)
+# PrivateTmp=yes
+# ProtectSystem=strict
+# ProtectHome=yes
+# ReadWritePaths=/var/log/web-service-count-axum
+# ProtectKernelLogs=yes
+# ProtectClock=yes
+# RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# RestrictNamespaces=yes
+# RemoveIPC=yes
+# PrivateDevices=yes
+# ProtectHostname=yes
+
+# System Call Filtering
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @obsolete
+
+# Capabilities (none needed for port >1024)
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+# Resource Limits
+LimitNOFILE=65536
+TasksMax=512
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=web-service-count-axum
+
+[Install]
+WantedBy=multi-user.target
